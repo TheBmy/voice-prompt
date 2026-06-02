@@ -250,8 +250,8 @@
     <tr>
       <td>1</td>
       <td>保存当前 App</td>
-      <td>Run Shell Script</td>
-      <td>无 → <span class="inline-code">/tmp/vpt.txt</span></td>
+      <td>Run AppleScript</td>
+      <td>无 → <span class="inline-code">/tmp/voice-prompt-target.txt</span></td>
       <td>在听写抢焦点前，记住前台 app 名字</td>
     </tr>
     <tr>
@@ -285,32 +285,39 @@
     <tr>
       <td>6</td>
       <td>切回 + 粘贴</td>
-      <td>Run Shell Script</td>
+      <td>Run AppleScript</td>
       <td>无 → Cmd+V 到原 app</td>
       <td>读取步骤1保存的 app 名 → activate → paste</td>
     </tr>
   </table>
 
-  <h3>2.2 核心步骤命令</h3>
-  <pre># 步骤 1：保存当前前台 app
-osascript -e \
-  'tell application "System Events" to get name of first process whose frontmost is true' \
-  > /tmp/vpt.txt
+  <h3>2.2 核心步骤代码</h3>
+  <pre># 步骤 1：Run AppleScript — 保存当前前台 app 到文件
+tell application "System Events"
+    set frontAppName to name of first application process whose frontmost is true
+end tell
+set theFile to "/tmp/voice-prompt-target.txt"
+do shell script "echo " & quoted form of frontAppName & " > " & quoted form of theFile
 
 # 步骤 2：Dictate Text（Shortcuts 原生，Tap to Stop 模式）
 
 # 步骤 3：Ask for Input（Shortcuts 原生，默认值绑定 Dictated Text 变量）
-#   用户可修改文字，点"完成"继续，点"取消"终止
 
-# 步骤 4：调用 DeepSeek 格式化
-bash ~/Desktop/my_projiect/voice-prompt/format-prompt.sh
+# 步骤 4：Run Shell Script — 调用 DeepSeek 格式化
+bash /Users/你的用户名/Desktop/my_projiect/voice-prompt/format-prompt.sh
 
 # 步骤 5：Copy to Clipboard（Shortcuts 原生，UTF-8 安全）
 
-# 步骤 6：切回 app + 粘贴
-osascript -e "tell application \"$(cat /tmp/vpt.txt)\" to activate"
-sleep 0.5
-osascript -e 'tell application "System Events" to keystroke "v" using command down'</pre>
+# 步骤 6：Run AppleScript — 切回 app + 粘贴
+set theFile to "/tmp/voice-prompt-target.txt"
+set targetApp to (do shell script "cat " & quoted form of theFile)
+tell application targetApp
+    activate
+end tell
+delay 0.3
+tell application "System Events"
+    keystroke "v" using command down
+end tell</pre>
 
   <h3>2.3 关键设计决策：为什么不用 pbcopy？</h3>
   <p>
@@ -403,8 +410,8 @@ osascript -e 'tell application "System Events" to keystroke "v" using command do
     </tr>
     <tr>
       <td>切回粘贴</td>
-      <td>AppleScript（osascript）</td>
-      <td>通过 /tmp/vpt.txt 传递 app 名，动态构造 activate + keystroke 命令</td>
+      <td>AppleScript（Run AppleScript 动作）</td>
+      <td>通过 /tmp/voice-prompt-target.txt 传递 app 名，原生 AppleScript 执行 activate + keystroke</td>
     </tr>
     <tr>
       <td>格式化核心</td>
@@ -423,8 +430,8 @@ osascript -e 'tell application "System Events" to keystroke "v" using command do
     </tr>
     <tr>
       <td>临时通信</td>
-      <td><span class="inline-code">/tmp/vpt.txt</span></td>
-      <td>Shortcut 步骤间传递前台 app 名称</td>
+      <td><span class="inline-code">/tmp/voice-prompt-target.txt</span></td>
+      <td>Shortcut 步骤 1→6 间传递前台 app 名称</td>
     </tr>
   </table>
 

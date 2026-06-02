@@ -68,13 +68,15 @@ chmod 755 format-prompt.sh
 
 #### 步骤 1：保存当前 App
 
-| 动作 | Run Shell Script |
-|------|-----------------|
-| Shell | `/bin/zsh` |
-| Input | 无 |
+| 动作 | Run AppleScript |
+|------|----------------|
 
-```bash
-osascript -e 'tell application "System Events" to get name of first process whose frontmost is true' > /tmp/vpt.txt
+```applescript
+tell application "System Events"
+    set frontAppName to name of first application process whose frontmost is true
+end tell
+set theFile to "/tmp/voice-prompt-target.txt"
+do shell script "echo " & quoted form of frontAppName & " > " & quoted form of theFile
 ```
 
 #### 步骤 2：Dictate Text（听写）
@@ -91,7 +93,7 @@ osascript -e 'tell application "System Events" to get name of first process whos
 |--------|------------------------------|
 | Default Answer | **Shortcut Input** → 选择上方 Dictated Text 变量 |
 
-> 🔑 这一步是确认环节：点"完成"→ 继续格式化；点"取消"→ 终止。
+> 🔑 点"完成"→ 继续格式化；点"取消"→ 终止。
 
 #### 步骤 4：Run Shell Script（调用 API）
 
@@ -109,14 +111,19 @@ Shortcuts 原生动作，无需配置。
 
 #### 步骤 6：切回 App + 粘贴
 
-| Shell | `/bin/zsh` |
-|-------|------------|
-| Input | 无 |
+| 动作 | Run AppleScript |
+|------|----------------|
 
-```bash
-osascript -e "tell application \"$(cat /tmp/vpt.txt)\" to activate"
-sleep 0.5
-osascript -e 'tell application "System Events" to keystroke "v" using command down'
+```applescript
+set theFile to "/tmp/voice-prompt-target.txt"
+set targetApp to (do shell script "cat " & quoted form of theFile)
+tell application targetApp
+    activate
+end tell
+delay 0.3
+tell application "System Events"
+    keystroke "v" using command down
+end tell
 ```
 
 ### 5. 绑定全局快捷键
