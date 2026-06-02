@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>语音转AI提示词系统 — 架构全景</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --text: #c9d1d9;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --orange: #d2991d;
+    --purple: #a371f7;
+    --red: #f85149;
+    --cyan: #39d2c0;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+  }
+
+  /* ---- Hero ---- */
+  .hero {
+    background: linear-gradient(135deg, #0d1117 0%, #161b22 50%, #1a1025 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 80px 24px 64px;
+    text-align: center;
+  }
+  .hero h1 {
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    background: linear-gradient(90deg, var(--accent), var(--purple));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 16px;
+  }
+  .hero .subtitle { color: var(--muted); font-size: 1.1rem; max-width: 600px; margin: 0 auto 32px; }
+  .hero .badge-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .hero .badge {
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  /* ---- Layout ---- */
+  .container { max-width: 960px; margin: 0 auto; padding: 0 24px; }
+  section { padding: 64px 0; border-bottom: 1px solid var(--border); }
+  section:last-of-type { border-bottom: none; }
+  h2 {
+    font-size: 1.6rem;
+    margin-bottom: 32px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  h2 .num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #fff;
+    flex-shrink: 0;
+  }
+  h3 { font-size: 1.15rem; margin: 28px 0 12px; color: var(--accent); }
+
+  /* ---- Flow Diagram ---- */
+  .flow {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    overflow-x: auto;
+    padding: 24px 0;
+    white-space: nowrap;
+  }
+  .flow-node {
+    flex-shrink: 0;
+    padding: 16px 24px;
+    border-radius: 12px;
+    text-align: center;
+    font-weight: 600;
+    font-size: 0.9rem;
+    min-width: 100px;
+  }
+  .flow-node.user  { background: #1a3a2a; border: 1px solid var(--green); color: var(--green); }
+  .flow-node.mac   { background: #1a2a3a; border: 1px solid var(--accent); color: var(--accent); }
+  .flow-node.api   { background: #2a1a3a; border: 1px solid var(--purple); color: var(--purple); }
+  .flow-node.out   { background: #3a2a1a; border: 1px solid var(--orange); color: var(--orange); }
+  .flow-arrow {
+    flex-shrink: 0;
+    font-size: 1.4rem;
+    padding: 0 8px;
+    color: var(--muted);
+  }
+
+  /* ---- Cards ---- */
+  .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+  }
+  .card h4 { font-size: 1rem; margin-bottom: 8px; }
+  .card p  { color: var(--muted); font-size: 0.92rem; }
+  .card .icon { font-size: 1.5rem; margin-bottom: 8px; }
+
+  /* ---- Code ---- */
+  pre {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 20px;
+    overflow-x: auto;
+    font-size: 0.88rem;
+    font-family: "SF Mono", "Fira Code", monospace;
+    line-height: 1.6;
+  }
+  code { font-family: "SF Mono", "Fira Code", monospace; font-size: 0.9em; }
+  .inline-code {
+    background: var(--surface);
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+  }
+
+  /* ---- Table ---- */
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 0.92rem; }
+  th { color: var(--accent); font-weight: 600; background: var(--surface); }
+  tr:hover td { background: rgba(88,166,255,0.04); }
+
+  /* ---- Decision Tree ---- */
+  .decision {
+    margin: 24px 0;
+    padding: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    font-family: "SF Mono", "Fira Code", monospace;
+    font-size: 0.85rem;
+    line-height: 2;
+    white-space: pre;
+    overflow-x: auto;
+  }
+
+  /* ---- Footer ---- */
+  footer {
+    text-align: center;
+    padding: 40px 24px;
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+
+  /* ---- Responsive ---- */
+  @media (max-width: 640px) {
+    .hero { padding: 48px 16px; }
+    section { padding: 40px 0; }
+    .card-grid { grid-template-columns: 1fr; }
+    .flow { flex-direction: column; align-items: stretch; }
+    .flow-arrow { text-align: center; transform: rotate(90deg); }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ -->
+<!-- HERO -->
+<!-- ============================================================ -->
+<div class="hero">
+  <h1>语音 → 结构化 Prompt</h1>
+  <p class="subtitle">基于 macOS 原生能力 + DeepSeek API 的零额外软件语音输入系统</p>
+  <div class="badge-row">
+    <span class="badge">⚡ deepseek-v4-flash</span>
+    <span class="badge">🖥️ macOS Shortcuts</span>
+    <span class="badge">🎤 系统听写</span>
+    <span class="badge">📋 零额外软件</span>
+  </div>
+</div>
+
+<div class="container">
+
+<!-- ============================================================ -->
+<!-- 1. OVERVIEW -->
+<!-- ============================================================ -->
+<section>
+  <h2><span class="num" style="background:var(--accent)">1</span> 系统全景</h2>
+
+  <div class="flow">
+    <div class="flow-node user">👤 用户说话</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-node mac">🎤 macOS 听写<br><small>语音→文本</small></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-node mac">✅ 确认/修改<br><small>Ask for Input</small></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-node mac">📋 Shortcuts<br><small>编排调度</small></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-node api">🧠 DeepSeek API<br><small>格式化</small></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-node out">✨ 光标处<br><small>替换粘贴</small></div>
+  </div>
+
+  <div class="card-grid" style="margin-top:32px">
+    <div class="card">
+      <div class="icon">🎤</div>
+      <h4>语音采集层</h4>
+      <p>macOS 系统级 Dictation，支持中英文混合，离线+在线双引擎。Ctrl×2 或 Shortcuts 的 Dictate Text 触发。</p>
+    </div>
+    <div class="card">
+      <div class="icon">⚙️</div>
+      <h4>编排调度层</h4>
+      <p>macOS Shortcuts.app，5 步原子化管道：记状态 → 听写 → 调API → 复制 → 切回粘贴。</p>
+    </div>
+    <div class="card">
+      <div class="icon">🧠</div>
+      <h4>智能格式化层</h4>
+      <p>DeepSeek API（deepseek-v4-flash），用 System Prompt 约束：只做整理、不回答问题、动态选择输出结构。</p>
+    </div>
+    <div class="card">
+      <div class="icon">📤</div>
+      <h4>输出层</h4>
+      <p>AppleScript 自动切回原 app + Cmd+V 粘贴，用户零感知。失败时回退到剪贴板 + 桌面通知。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- 2. DATA FLOW -->
+<!-- ============================================================ -->
+<section>
+  <h2><span class="num" style="background:var(--green)">2</span> 数据流详解</h2>
+
+  <h3>2.1 Shortcut 管道（6 步）</h3>
+
+  <table>
+    <tr><th>#</th><th>动作</th><th>类型</th><th>输入 → 输出</th><th>职责</th></tr>
+    <tr>
+      <td>1</td>
+      <td>保存当前 App</td>
+      <td>Run Shell Script</td>
+      <td>无 → <span class="inline-code">/tmp/vpt.txt</span></td>
+      <td>在听写抢焦点前，记住前台 app 名字</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>听写</td>
+      <td>Dictate Text</td>
+      <td>麦克风 → 文本字符串</td>
+      <td>语音转文字（Tap to Stop 模式，不自动截断）</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>确认/修改</td>
+      <td>Ask for Input</td>
+      <td>听写文本 → 用户确认/编辑 → 文本</td>
+      <td>⭐ 显示识别文字，可修改，点取消则终止</td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td>格式化</td>
+      <td>Run Shell Script</td>
+      <td>文本 → DeepSeek → 格式化文本</td>
+      <td>调 API 去口头禅 + 结构化</td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td>复制</td>
+      <td>Copy to Clipboard</td>
+      <td>格式化文本 → 系统剪贴板</td>
+      <td>Shortcuts 原生动作，保证 UTF-8 不丢</td>
+    </tr>
+    <tr>
+      <td>6</td>
+      <td>切回 + 粘贴</td>
+      <td>Run Shell Script</td>
+      <td>无 → Cmd+V 到原 app</td>
+      <td>读取步骤1保存的 app 名 → activate → paste</td>
+    </tr>
+  </table>
+
+  <h3>2.2 核心步骤命令</h3>
+  <pre># 步骤 1：保存当前前台 app
+osascript -e \
+  'tell application "System Events" to get name of first process whose frontmost is true' \
+  > /tmp/vpt.txt
+
+# 步骤 2：Dictate Text（Shortcuts 原生，Tap to Stop 模式）
+
+# 步骤 3：Ask for Input（Shortcuts 原生，默认值绑定 Dictated Text 变量）
+#   用户可修改文字，点"完成"继续，点"取消"终止
+
+# 步骤 4：调用 DeepSeek 格式化
+bash ~/Desktop/my_projiect/voice-prompt/format-prompt.sh
+
+# 步骤 5：Copy to Clipboard（Shortcuts 原生，UTF-8 安全）
+
+# 步骤 6：切回 app + 粘贴
+osascript -e "tell application \"$(cat /tmp/vpt.txt)\" to activate"
+sleep 0.5
+osascript -e 'tell application "System Events" to keystroke "v" using command down'</pre>
+
+  <h3>2.3 关键设计决策：为什么不用 pbcopy？</h3>
+  <p>
+    经过实测，Shortcuts 的沙盒环境中 <code>pbcopy</code> 会破坏 UTF-8 中文编码，导致粘贴出来的是乱码。
+    <strong>改用 Shortcuts 原生的 "Copy to Clipboard" 动作</strong> 解决了编码问题——Shortcuts 内部对 Unicode 有完整的支持层。
+  </p>
+
+  <h3>2.4 Ask for Input：为什么加确认环节？</h3>
+  <p>
+    初始版本 Dictate Text 结束后直接调 API。但两个场景暴露了问题：
+  </p>
+  <ul>
+    <li>用户说了一半不想继续，却必须等待 API 执行完毕</li>
+    <li>语音识别有误时无法修正，只能重新来一遍</li>
+  </ul>
+  <p>
+    <strong>Ask for Input 步骤</strong>（默认值绑定 Dictated Text 变量）在调 API 前展示识别结果，用户可：
+    编辑修正 → 点"完成"继续，或点"取消"终止。一句废话都不浪费 API 调用。</p>
+</section>
+
+<!-- ============================================================ -->
+<!-- 3. FORMATTING ENGINE -->
+<!-- ============================================================ -->
+<section>
+  <h2><span class="num" style="background:var(--purple)">3</span> 格式化引擎</h2>
+
+  <h3>3.1 Shell 脚本核心逻辑</h3>
+  <pre>#!/bin/bash
+# format-prompt.sh 核心流程
+
+1. 从 stdin 读取听写原始文本
+2. 加载 config.env（API Key + Model）
+3. 构建 System Prompt + User Message
+4. POST 到 DeepSeek API（/v1/chat/completions）
+5. 从 JSON response 提取 choices[0].message.content
+6. 输出纯文本到 stdout → 交给 Shortcuts 下一步</pre>
+
+  <h3>3.2 System Prompt 设计演进</h3>
+  <table>
+    <tr><th>版本</th><th>问题</th><th>改进</th></tr>
+    <tr>
+      <td>v1</td>
+      <td>简单问句被套上 ## 背景/目标 模板</td>
+      <td>过于机械，用户反馈"不要每个都套模板"</td>
+    </tr>
+    <tr>
+      <td>v2</td>
+      <td>加入"内容决定形式"规则，简单→简洁，复杂→结构化</td>
+      <td>灵活性提升，但 AI 偶尔会"回答"用户的问题</td>
+    </tr>
+    <tr>
+      <td>v3（当前）</td>
+      <td>加入四条"绝对红线"：严禁回答、严禁添加、严禁评论、角色是镜子</td>
+      <td>AI 只做文字整理，不做任何回答或补充</td>
+    </tr>
+  </table>
+
+  <h3>3.3 复杂度判断逻辑（AI 决策树）</h3>
+  <div class="decision">
+输入文本
+  │
+  ├─ 单句、单个问题？
+  │   └─ 仅去口头禅 + 补标点 → 直接输出 1-2 句话
+  │
+  ├─ 2-3 个相关要点？
+  │   └─ 自然段落 + 短列表 → 适度组织
+  │
+  └─ 多阶段、多约束、含代码需求？
+      └─ ## 标题 + 列表 + 代码块 → 结构化输出
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- 4. TECH STACK -->
+<!-- ============================================================ -->
+<section>
+  <h2><span class="num" style="background:var(--orange)">4</span> 技术栈 &amp; 文件清单</h2>
+
+  <table>
+    <tr><th>层级</th><th>技术/文件</th><th>说明</th></tr>
+    <tr>
+      <td>语音输入</td>
+      <td>macOS Dictation（系统内置）</td>
+      <td>通过 Shortcuts Dictate Text 动作调用，支持中文简体，Tap to Stop 模式</td>
+    </tr>
+    <tr>
+      <td>编排引擎</td>
+      <td>macOS Shortcuts.app（系统内置）</td>
+      <td>5 步管道：保存app → 听写 → 调API → 复制 → 切回粘贴</td>
+    </tr>
+    <tr>
+      <td>切回粘贴</td>
+      <td>AppleScript（osascript）</td>
+      <td>通过 /tmp/vpt.txt 传递 app 名，动态构造 activate + keystroke 命令</td>
+    </tr>
+    <tr>
+      <td>格式化核心</td>
+      <td><span class="inline-code">voice-prompt/format-prompt.sh</span></td>
+      <td>Bash 脚本，接收 stdin，调用 curl → jq 提取，输出 stdout</td>
+    </tr>
+    <tr>
+      <td>AI 模型</td>
+      <td>DeepSeek API（deepseek-v4-flash）</td>
+      <td>OpenAI 兼容接口，Temperature 0.3，Max Tokens 2048</td>
+    </tr>
+    <tr>
+      <td>配置存储</td>
+      <td><span class="inline-code">voice-prompt/config.env</span></td>
+      <td>API Key + Model + URL，权限 600</td>
+    </tr>
+    <tr>
+      <td>临时通信</td>
+      <td><span class="inline-code">/tmp/vpt.txt</span></td>
+      <td>Shortcut 步骤间传递前台 app 名称</td>
+    </tr>
+  </table>
+
+  <h3>文件树</h3>
+  <pre>~/Desktop/my_projiect/voice-prompt/
+├── config.env            (600)  API Key + Model 配置
+├── format-prompt.sh      (755)  格式化核心脚本
+└── architecture.html     (644)  本文档</pre>
+</section>
+
+<!-- ============================================================ -->
+<!-- 5. ERROR HANDLING -->
+<!-- ============================================================ -->
+<section>
+  <h2><span class="num" style="background:var(--red)">5</span> 容错设计</h2>
+
+  <table>
+    <tr><th>故障场景</th><th>检测方式</th><th>处理策略</th></tr>
+    <tr>
+      <td>没有语音输入</td>
+      <td>stdin 为空</td>
+      <td>脚本 exit 1，Shortcuts 中断，不往后续传递</td>
+    </tr>
+    <tr>
+      <td>API Key 未配置</td>
+      <td>env 变量为空或默认值</td>
+      <td>退出并 stderr 提示编辑 config.env</td>
+    </tr>
+    <tr>
+      <td>网络不通</td>
+      <td>curl HTTP code = 000</td>
+      <td>退出，Shortcuts 静默中止</td>
+    </tr>
+    <tr>
+      <td>API 认证失败（401）</td>
+      <td>HTTP code ≠ 200</td>
+      <td>退出，stderr 输出 "API认证失败"</td>
+    </tr>
+    <tr>
+      <td>API 返回空内容</td>
+      <td>jq 提取为空</td>
+      <td>退出，stderr 输出 "API 返回空内容"</td>
+    </tr>
+    <tr>
+      <td>自动粘贴失败</td>
+      <td>osascript 抛异常</td>
+      <td>文字已在剪贴板，用户手动 Cmd+V 即可恢复</td>
+    </tr>
+  </table>
+</section>
+
+<!-- ============================================================ -->
+<!-- 6. ITERATION -->
+<!-- ============================================================ -->
+<section>
+  <h2><span class="num" style="background:var(--cyan)">6</span> 迭代历程 &amp; 经验教训</h2>
+
+  <table>
+    <tr><th>轮次</th><th>问题</th><th>根因</th><th>修复</th></tr>
+    <tr>
+      <td>1</td>
+      <td>听写结束光标丢失</td>
+      <td>Dictate Text 抢走前台焦点</td>
+      <td>添加步骤1保存app + 步骤6切回激活</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>粘贴中文乱码</td>
+      <td>Shortcuts 沙盒中 pbcopy 破坏 UTF-8</td>
+      <td>改用 Shortcuts 原生 Copy to Clipboard 动作</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>AppleScript 解析报错</td>
+      <td>变量做 app 名时编译期类型检查失败</td>
+      <td>切到 Run Shell Script + osascript 单行命令</td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td>~ 路径解析为 /var/root</td>
+      <td>Shortcuts 沙盒中 HOME 环境变量不同</td>
+      <td>改用绝对路径 /Users/qingcongsuiyue/...</td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td>简单问句被套模板</td>
+      <td>System Prompt 过于机械</td>
+      <td>加入动态复杂度判断 + "内容决定形式"原则</td>
+    </tr>
+    <tr>
+      <td>6</td>
+      <td>AI 回答用户问题</td>
+      <td>没有明确禁止回答</td>
+      <td>添加四条"绝对红线"，角色定义为镜子</td>
+    </tr>
+    <tr>
+      <td>7</td>
+      <td>停顿被过早截断</td>
+      <td>"After Pause" 时长不可配置</td>
+      <td>改用 Tap to Stop 模式，用户说完点击完成</td>
+    </tr>
+    <tr>
+      <td>8</td>
+      <td>说错无法中断</td>
+      <td>说完直接调 API，没有确认环节</td>
+      <td>添加 Ask for Input 确认步骤，可修改/取消</td>
+    </tr>
+    <tr>
+      <td>9</td>
+      <td>Ask for Input 为空</td>
+      <td>变量未绑定 Dictated Text</td>
+      <td>Default Answer 手动选择 Dictated Text 变量</td>
+    </tr>
+  </table>
+</section>
+
+</div><!-- container -->
+
+<footer>
+  Built with macOS Shortcuts + DeepSeek API · 零额外软件 · 2026-06
+</footer>
+
+</body>
+</html>
